@@ -54,10 +54,18 @@ if (!$.ClaudeCtrl) {
                 }
             },
             "windowDidResignKey:": {
-                // Move the in-progress draft to the terminal (without submitting)
-                // when the popup loses focus, so the user can keep editing there.
+                // If focus moved to the terminal, move the in-progress draft
+                // there (without submitting); otherwise just cancel so we
+                // don't steal focus from whatever the user is switching to.
                 types: ["void", ["id"]],
-                implementation: function () { endModal(CODE_PASTE_ONLY); }
+                implementation: function () {
+                    let name = null;
+                    try {
+                        const front = $.NSWorkspace.sharedWorkspace.frontmostApplication;
+                        name = ObjC.unwrap(front.localizedName);
+                    } catch (e) { /* nil frontmost */ }
+                    endModal(name === TERMINAL_APP ? CODE_PASTE_ONLY : CODE_CANCEL);
+                }
             }
         }
     });
