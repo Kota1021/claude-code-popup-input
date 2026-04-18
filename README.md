@@ -11,7 +11,9 @@ Claude Code のターミナル入力は、ターミナルによってカット�
 
 ## 仕組み
 
-Claude Code の `Stop` フックで osascript (JXA) を起動 → カスタム NSPanel を表示 → 送信時は NSPasteboard に transient マーカー付きで書き込み → ターミナルをアクティベートして Cmd+V + Return を送る。ペースト完了後にクリップボードを元に戻す。
+Claude Code の `Stop` / `SessionStart` フックで osascript (JXA) を起動 → カスタム NSPanel を表示 → 送信時は NSPasteboard に transient マーカー付きで書き込み → ターミナルをアクティベートして Cmd+V + Return を送る。ペースト完了後にクリップボードを元に戻す。
+
+`SessionStart` フックも登録しておくと、セッション開始直後（`claude` 起動時・`--resume`・`/clear` 後）にもポップアップが出るので、最初のメッセージもポップアップ経由で入力できます。
 
 ## 前提
 
@@ -40,7 +42,7 @@ const TERMINAL_APP = "Warp";       // そのまま
 
 ### 3. Claude Code のフックを設定
 
-`~/.claude/settings.json` の `hooks.Stop` に以下を追加（既存の Stop フックがあれば `hooks` 配列に追記）:
+`~/.claude/settings.json` の `hooks.Stop` / `hooks.SessionStart` に以下を追加（既存のフックがあれば各 `hooks` 配列に追記）:
 
 ```json
 {
@@ -55,10 +57,23 @@ const TERMINAL_APP = "Warp";       // そのまま
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "osascript -l JavaScript ~/.claude/claude-input-dialog.js"
+          }
+        ]
+      }
     ]
   }
 }
 ```
+
+`SessionStart` は任意です。不要なら省略しても `Stop` だけで動作します。
 
 参考: `settings-snippet.json` を参照。
 

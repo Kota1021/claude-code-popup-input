@@ -10,6 +10,17 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "osascript -l JavaScript ~/.claude/claude-input-dialog.js"
+          }
+        ]
+      }
     ]
   }
 }
