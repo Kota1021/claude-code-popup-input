@@ -54,17 +54,20 @@ if (!$.ClaudeCtrl) {
                 }
             },
             "windowDidResignKey:": {
-                // If focus moved to the terminal, move the in-progress draft
-                // there (without submitting); otherwise just cancel so we
-                // don't steal focus from whatever the user is switching to.
+                // Only close the popup when focus actually lands on the
+                // terminal — a brief delay lets the app-switch transition
+                // settle before we read frontmost. Switching to any other
+                // app (Safari, Spotlight, …) leaves the popup alive so the
+                // user can return to it.
                 types: ["void", ["id"]],
                 implementation: function () {
-                    let name = null;
+                    delay(0.15);
+                    let frontName = null;
                     try {
                         const front = $.NSWorkspace.sharedWorkspace.frontmostApplication;
-                        name = ObjC.unwrap(front.localizedName);
+                        frontName = ObjC.unwrap(front.localizedName);
                     } catch (e) { /* nil frontmost */ }
-                    endModal(name === TERMINAL_APP ? CODE_PASTE_ONLY : CODE_CANCEL);
+                    if (frontName === TERMINAL_APP) endModal(CODE_PASTE_ONLY);
                 }
             }
         }
