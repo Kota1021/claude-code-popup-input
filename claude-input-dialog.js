@@ -54,20 +54,19 @@ if (!$.ClaudeCtrl) {
                 }
             },
             "windowDidResignKey:": {
-                // Only close the popup when focus actually lands on the
-                // terminal — a brief delay lets the app-switch transition
-                // settle before we read frontmost. Switching to any other
-                // app (Safari, Spotlight, …) leaves the popup alive so the
-                // user can return to it.
+                // Only triggers on the DIRECT popup→other transition (since
+                // an already-non-key window doesn't fire this again). After a
+                // short delay to let the app-switch settle, check frontmost:
+                // if the user went to the terminal, transfer the draft; any
+                // other destination leaves the popup alive.
                 types: ["void", ["id"]],
                 implementation: function () {
                     delay(0.15);
-                    let frontName = null;
+                    let name = null;
                     try {
-                        const front = $.NSWorkspace.sharedWorkspace.frontmostApplication;
-                        frontName = ObjC.unwrap(front.localizedName);
+                        name = ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.localizedName);
                     } catch (e) { /* nil frontmost */ }
-                    if (frontName === TERMINAL_APP) endModal(CODE_PASTE_ONLY);
+                    if (name === TERMINAL_APP) endModal(CODE_PASTE_ONLY);
                 }
             }
         }
@@ -97,13 +96,25 @@ function promptForInput() {
     const ctrl = $.ClaudeCtrl.alloc.init;
 
     const W = 520, H = 240;
-    const style = 1 | 2 | 8; // titled | closable | resizable
+    // titled | closable | resizable | nonactivatingPanel (so the panel
+    // behaves like a floating tool palette and stays visible across
+    // app activations, instead of disappearing when another app is
+    // clicked).
+    const style = 1 | 2 | 8 | (1 << 7);
     const win = $.NSPanel.alloc.initWithContentRectStyleMaskBackingDefer(
         $.NSMakeRect(0, 0, W, H), style, 2, false
     );
     win.title = "Claude へのメッセージ";
     win.releasedWhenClosed = false;
     win.center;
+    // NSPanel.hidesOnDeactivate defaults to true — that's why the popup
+    // was disappearing (not just layering behind) when the user clicked
+    // another app. Keep it visible instead.
+    win.setHidesOnDeactivate(false);
+    // Float above other apps' normal windows so the popup stays visible
+    // while the user references the terminal or another app behind it.
+    win.setLevel(25); // NSStatusWindowLevel
+    win.setCollectionBehavior(1 | 256); // canJoinAllSpaces | fullScreenAuxiliary
 
     const content = win.contentView;
 
