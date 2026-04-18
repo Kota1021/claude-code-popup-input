@@ -19,6 +19,7 @@ const TRANSIENT = "org.nspasteboard.TransientType";
 const RETURN_KEY = 36;
 const CODE_SUBMIT = 1000;
 const CODE_CANCEL = 0;
+const CODE_PASTE_ONLY = 2000;
 
 const nsApp = $.NSApplication.sharedApplication;
 
@@ -53,10 +54,10 @@ if (!$.ClaudeCtrl) {
                 }
             },
             "windowDidResignKey:": {
-                // Cancel when the popup loses focus so the user can type
-                // directly into the terminal without pressing Esc first.
+                // Move the in-progress draft to the terminal (without submitting)
+                // when the popup loses focus, so the user can keep editing there.
                 types: ["void", ["id"]],
-                implementation: function () { endModal(CODE_CANCEL); }
+                implementation: function () { endModal(CODE_PASTE_ONLY); }
             }
         }
     });
@@ -155,12 +156,13 @@ function promptForInput() {
     const code = Number(nsApp.runModalForWindow(win));
     win.orderOut(null);
 
-    if (code !== CODE_SUBMIT) return null;
     const text = ObjC.unwrap(tv.string) || "";
-    return text.length > 0 ? text : null;
+    if (code === CODE_SUBMIT) return { text, submit: true };
+    if (code === CODE_PASTE_ONLY && text.length > 0) return { text, submit: false };
+    return null;
 }
 
-function pasteAndSubmit(text) {
+function pasteIntoTerminal(text, submit) {
     const pb = $.NSPasteboard.generalPasteboard;
 
     const saved = ObjC.unwrap(pb.stringForType($.NSPasteboardTypeString));
@@ -176,7 +178,7 @@ function pasteAndSubmit(text) {
 
     const se = Application("System Events");
     se.keystroke("v", { using: "command down" });
-    se.keyCode(RETURN_KEY);
+    if (submit) se.keyCode(RETURN_KEY);
 
     delay(0.2);
 
@@ -186,6 +188,6 @@ function pasteAndSubmit(text) {
 }
 
 function run() {
-    const text = promptForInput();
-    if (text) pasteAndSubmit(text);
+    const result = promptForInput();
+    if (result) pasteIntoTerminal(result.text, result.submit);
 }
