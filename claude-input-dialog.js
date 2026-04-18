@@ -22,28 +22,41 @@ const CODE_CANCEL = 0;
 
 const nsApp = $.NSApplication.sharedApplication;
 
+let modalEnded = false;
+function endModal(code) {
+    if (modalEnded) return;
+    modalEnded = true;
+    nsApp.stopModalWithCode(code);
+}
+
 if (!$.ClaudeCtrl) {
     ObjC.registerSubclass({
         name: "ClaudeCtrl",
         methods: {
             "submit:": {
                 types: ["void", ["id"]],
-                implementation: function () { nsApp.stopModalWithCode(CODE_SUBMIT); }
+                implementation: function () { endModal(CODE_SUBMIT); }
             },
             "cancel:": {
                 types: ["void", ["id"]],
-                implementation: function () { nsApp.stopModalWithCode(CODE_CANCEL); }
+                implementation: function () { endModal(CODE_CANCEL); }
             },
             "textView:doCommandBySelector:": {
                 types: ["bool", ["id", "SEL"]],
                 implementation: function (tv, sel) {
                     const name = ObjC.unwrap($.NSStringFromSelector(sel));
                     if (name === "cancelOperation:") {
-                        nsApp.stopModalWithCode(CODE_CANCEL);
+                        endModal(CODE_CANCEL);
                         return true;
                     }
                     return false;
                 }
+            },
+            "windowDidResignKey:": {
+                // Cancel when the popup loses focus so the user can type
+                // directly into the terminal without pressing Esc first.
+                types: ["void", ["id"]],
+                implementation: function () { endModal(CODE_CANCEL); }
             }
         }
     });
@@ -68,6 +81,7 @@ function setupEditMenu() {
 
 function promptForInput() {
     setupEditMenu();
+    modalEnded = false;
     const ctrl = $.ClaudeCtrl.alloc.init;
 
     const W = 520, H = 240;
@@ -124,11 +138,19 @@ function promptForInput() {
     hint.autoresizingMask = 32;
     content.addSubview(hint);
 
+    const imgHint = $.NSTextField.labelWithString("画像・ファイル添付はターミナルへ直接ペーストしてください");
+    imgHint.font = $.NSFont.systemFontOfSize(11);
+    imgHint.textColor = $.NSColor.secondaryLabelColor;
+    imgHint.frame = $.NSMakeRect(16, 40, 340, 18);
+    imgHint.autoresizingMask = 32;
+    content.addSubview(imgHint);
+
     win.initialFirstResponder = tv;
 
     nsApp.setActivationPolicy(0);
     nsApp.activateIgnoringOtherApps(true);
     win.makeKeyAndOrderFront(null);
+    win.delegate = ctrl;
 
     const code = Number(nsApp.runModalForWindow(win));
     win.orderOut(null);
